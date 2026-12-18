@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3RDCLIPS — Color Gravity Puzzle</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="mode-menu">
+    <!-- Main Game Canvas -->
+    <div id="canvas-wrap">
+      <canvas id="game-canvas" width="1080" height="1920"></canvas>
+    </div>
+
+    <!-- Start Screen Overlay -->
+    <div id="menu-overlay" class="overlay">
+      <div class="menu-card">
+        <div class="badge">2D ANIME ARCADE PUZZLE</div>
+        <h1 class="title">3RDCLIPS</h1>
+        <p class="subtitle">COLOR GRAVITY PUZZLE</p>
+
+        <div class="legend">
+          <div class="legend-item">
+            <span class="swatch blue"></span>
+            <span><strong>BLUE</strong> Attracts Blue</span>
+          </div>
+          <div class="legend-item">
+            <span class="swatch pink"></span>
+            <span><strong>PINK</strong> Repels Pink</span>
+          </div>
+          <div class="legend-item">
+            <span class="swatch yellow"></span>
+            <span><strong>YELLOW</strong> Rotates 90°</span>
+          </div>
+        </div>
+
+        <div class="menu-buttons">
+          <button id="btn-play" class="btn btn-primary">PLAY</button>
+          <button id="btn-record" class="btn btn-accent">RECORDING MODE (45s)</button>
+          <button id="btn-export" class="btn btn-warn" style="padding: 11px 16px; font-size: 14px;">DOWNLOAD 45s VIDEO (.WEBM)</button>
+        </div>
+
+        <div class="menu-footer">
+          <button id="btn-sound-menu" class="btn btn-small">SOUND: ON</button>
+          <span class="controls-hint">Move: Arrow Keys / WASD / Click Tile • Restart: R</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Play Mode HUD -->
+    <div id="play-hud" class="hud hidden">
+      <div class="hud-left">
+        <button id="btn-back-menu" class="btn btn-small">MENU</button>
+        <div class="level-pill">LEVEL <span id="hud-level">1</span> / <span id="hud-max-level">5</span></div>
+        <div class="moves-pill">MOVES: <span id="hud-moves">0</span></div>
+      </div>
+      <div class="hud-right">
+        <button id="btn-undo" class="btn btn-small" title="Undo (Z)">UNDO</button>
+        <button id="btn-restart" class="btn btn-small btn-warn" title="Restart (R)">RESTART</button>
+        <button id="btn-sound-hud" class="btn btn-small">SOUND: ON</button>
+      </div>
+    </div>
+
+    <!-- Level Complete Banner -->
+    <div id="win-overlay" class="overlay hidden">
+      <div class="win-card">
+        <h2 id="win-title">STAGE CLEAR!</h2>
+        <p id="win-subtitle">Amazing gravity control!</p>
+        <div class="menu-buttons">
+          <button id="btn-next-level" class="btn btn-primary">NEXT LEVEL</button>
+          <button id="btn-win-menu" class="btn btn-small">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="physics.js"></script>
+  <script src="levels.js"></script>
+  <script src="renderer.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
