@@ -7,7 +7,9 @@ const TILE_TYPES = {
   PINK: "PINK",
   YELLOW: "YELLOW",
   WALL: "WALL",
-  EXIT: "EXIT"
+  EXIT: "EXIT",
+  CRUMBLE: "CRUMBLE",
+  PORTAL: "PORTAL"
 };
 
 const CHAR_TO_TILE = {
@@ -18,8 +20,14 @@ const CHAR_TO_TILE = {
   "P": TILE_TYPES.PINK,
   "Y": TILE_TYPES.YELLOW,
   "W": TILE_TYPES.WALL,
-  "E": TILE_TYPES.EXIT
+  "E": TILE_TYPES.EXIT,
+  "X": TILE_TYPES.CRUMBLE, // cracked tile: vanishes after you leave it
+  "T": TILE_TYPES.PORTAL,  // portal pair A
+  "U": TILE_TYPES.PORTAL   // portal pair B
 };
+
+// Lowercase letters (and C) = same tile but carrying a gold coin. "c"/"C" = plain floor + coin.
+const COIN_CHARS = "cCbpyxtu";
 
 class PuzzleWorld {
   constructor(asciiRows) {
@@ -36,6 +44,9 @@ class PuzzleWorld {
     this.tileAnimDuration = 0.26;
     this.hopDuration = 0.16;
     this.pendingActivation = null;
+    this.crumblePending = null;
+    this.coinsCollected = 0;
+    this.curHop = this.hopDuration;
 
     this._loadFromAscii(asciiRows);
   }
@@ -45,7 +56,12 @@ class PuzzleWorld {
     for (let y = 0; y < this.rows; y++) {
       const row = [];
       for (let x = 0; x < this.cols; x++) {
-        const ch = asciiRows[y][x] || ".";
+        let ch = asciiRows[y][x] || ".";
+        let coin = false;
+        if (COIN_CHARS.includes(ch)) {
+          coin = true;
+          ch = (ch === "c" || ch === "C") ? "#" : ch.toUpperCase();
+        }
         const type = CHAR_TO_TILE[ch] || TILE_TYPES.EMPTY;
         if (ch === "S") {
           this.player.x = x;
@@ -63,7 +79,10 @@ class PuzzleWorld {
             y,
             fromX: x,
             fromY: y,
-            pulse: 0
+            pulse: 0,
+            coin,
+            link: type === TILE_TYPES.PORTAL ? ch : null,
+            crumbling: false
           });
         }
       }
@@ -79,19 +98,22 @@ class PuzzleWorld {
       grid: gridCopy,
       player: { ...this.player },
       moves: this.moves,
-      won: this.won
+      won: this.won,
+      coinsCollected: this.coinsCollected
     };
   }
 
   restoreState(snap) {
     this.grid = snap.grid.map(row =>
-      row.map(t => (t ? { ...t, fromX: t.x, fromY: t.y, pulse: 0 } : null))
+      row.map(t => (t ? { ...t, fromX: t.x, fromY: t.y, pulse: 0, crumbling: false } : null))
     );
     this.player = { ...snap.player, fromX: snap.player.x, fromY: snap.player.y, hopT: 1 };
     this.moves = snap.moves;
     this.won = snap.won;
+    this.coinsCollected = snap.coinsCollected || 0;
     this.tileAnimT = 1;
     this.pendingActivation = null;
+    this.crumblePending = null;
   }
 
   inBounds(x, y) {
@@ -110,16 +132,34 @@ class PuzzleWorld {
     return true;
   }
 
-  // Attempt a player hop by (dx, dy)
-  tryMove(dx, dy, sound) {
+  hasMoves() {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (this.canStepTo(this.player.x + dx, this.player.y + dy)) return true;
+    }
+    return false;
+  }
+
+  // Attempt a player hop by (dx, dy). opts.leap = hop two tiles (power-up), over anything.
+  tryMove(dx, dy, sound, opts) {
     if (this.won || this.isBusy()) return false;
-    const nx = this.player.x + dx;
-    const ny = this.player.y + dy;
+    const leap = !!(opts && opts.leap);
+    const dist = leap ? 2 : 1;
+    const nx = this.player.x + dx * dist;
+    const ny = this.player.y + dy * dist;
     if (!this.inBounds(nx, ny)) return false;
 
     const target = this.grid[ny][nx];
     if (!target || target.type === TILE_TYPES.WALL) {
       return false;
+    }
+
+    // Cracked tile crumbles once we leave it
+    const cur = this.grid[this.player.y][this.player.x];
+    if (cur && cur.type === TILE_TYPES.CRUMBLE) {
+      cur.crumbling = true;
+      this.crumblePending = { x: this.player.x, y: this.player.y };
+    } else {
+      this.crumblePending = null;
     }
 
     // Start hop
@@ -128,6 +168,7 @@ class PuzzleWorld {
     this.player.x = nx;
     this.player.y = ny;
     this.player.hopT = 0;
+    this.curHop = leap ? 0.26 : this.hopDuration;
     if (dx !== 0) this.player.facing = dx > 0 ? 1 : -1;
     this.moves++;
     this.pendingActivation = { x: nx, y: ny };
@@ -136,14 +177,64 @@ class PuzzleWorld {
     return true;
   }
 
+  // Power-up: lay a floor tile on an adjacent gap
+  placeBridge(dx, dy, sound) {
+    if (this.won || this.isBusy()) return false;
+    const nx = this.player.x + dx;
+    const ny = this.player.y + dy;
+    if (!this.inBounds(nx, ny) || this.grid[ny][nx]) return false;
+    this.grid[ny][nx] = {
+      id: this.nextTileId++, type: TILE_TYPES.FLOOR, x: nx, y: ny,
+      fromX: nx, fromY: ny, pulse: 1, coin: false, link: null, crumbling: false
+    };
+    this.effects.push({ kind: "ring", x: nx, y: ny, color: "#a7f3d0", radius: 1.2, inward: false, t: 0, duration: 0.4 });
+    this._spawnBurst(nx, ny, "#a7f3d0", 8);
+    if (sound) sound.playPower();
+    return true;
+  }
+
+  // Resolve a full move instantly (used by the solver / hints / tests)
+  stepInstant(dx, dy, leap) {
+    if (!this.tryMove(dx, dy, null, { leap: !!leap })) return false;
+    this.player.hopT = 1;
+    this._finishHop(null);
+    this.tileAnimT = 1;
+    this._resetTileFromPositions();
+    this.effects.length = 0;
+    this.particles.length = 0;
+    return true;
+  }
+
+  _finishHop(sound) {
+    if (this.crumblePending) {
+      const { x, y } = this.crumblePending;
+      this.crumblePending = null;
+      const t = this.grid[y][x];
+      if (t && t.type === TILE_TYPES.CRUMBLE) {
+        this.grid[y][x] = null;
+        this.effects.push({ kind: "ring", x, y, color: "#fdba74", radius: 1.0, inward: false, t: 0, duration: 0.35 });
+        for (let i = 0; i < 8; i++) {
+          this.particles.push({
+            x, y, vx: (i % 4 - 1.5) * 0.9, vy: -1.4 - (i % 3) * 0.5, gravity: 7,
+            color: "#fdba74", size: 5 + (i % 3), life: 0, maxLife: 0.6
+          });
+        }
+        if (sound) sound.playCrumble();
+      }
+    }
+    if (this.pendingActivation) {
+      const { x, y } = this.pendingActivation;
+      this.pendingActivation = null;
+      this._activateTile(x, y, sound);
+    }
+  }
+
   update(dt, sound) {
     // Update player hop
     if (this.player.hopT < 1) {
-      this.player.hopT = Math.min(1, this.player.hopT + dt / this.hopDuration);
-      if (this.player.hopT >= 1 && this.pendingActivation) {
-        const { x, y } = this.pendingActivation;
-        this.pendingActivation = null;
-        this._activateTile(x, y, sound);
+      this.player.hopT = Math.min(1, this.player.hopT + dt / this.curHop);
+      if (this.player.hopT >= 1) {
+        this._finishHop(sound);
       }
     }
 
@@ -209,6 +300,8 @@ class PuzzleWorld {
 
     tile.pulse = 1;
 
+    if (tile.coin) this._collectCoin(tile, sound);
+
     if (tile.type === TILE_TYPES.EXIT) {
       this.won = true;
       this.player.expression = "excited";
@@ -225,7 +318,40 @@ class PuzzleWorld {
       this._triggerPinkRepel(tx, ty, sound);
     } else if (tile.type === TILE_TYPES.YELLOW) {
       this._triggerYellowRotate(tx, ty, sound);
+    } else if (tile.type === TILE_TYPES.PORTAL) {
+      this._triggerPortal(tile, sound);
     }
+  }
+
+  _collectCoin(tile, sound) {
+    tile.coin = false;
+    this.coinsCollected++;
+    this.effects.push({ kind: "coinPop", x: tile.x, y: tile.y, t: 0, duration: 0.7 });
+    this._spawnBurst(tile.x, tile.y, "#facc15", 8);
+    if (sound) sound.playCoin();
+  }
+
+  _triggerPortal(tile, sound) {
+    let dest = null;
+    for (let y = 0; y < this.rows && !dest; y++) {
+      for (let x = 0; x < this.cols; x++) {
+        const t = this.grid[y][x];
+        if (t && t !== tile && t.type === TILE_TYPES.PORTAL && t.link === tile.link) { dest = t; break; }
+      }
+    }
+    if (!dest) return;
+    this.effects.push({ kind: "portal", x: tile.x, y: tile.y, link: tile.link, t: 0, duration: 0.5 });
+    this.effects.push({ kind: "portal", x: dest.x, y: dest.y, link: tile.link, t: 0, duration: 0.5 });
+    this._spawnBurst(tile.x, tile.y, "#c4b5fd", 8);
+    this._spawnBurst(dest.x, dest.y, "#c4b5fd", 8);
+    this.player.fromX = dest.x;
+    this.player.fromY = dest.y;
+    this.player.x = dest.x;
+    this.player.y = dest.y;
+    this.player.hopT = 1;
+    dest.pulse = 1;
+    if (sound) sound.playPortal();
+    if (dest.coin) this._collectCoin(dest, sound);
   }
 
   _triggerBlueAttract(tx, ty, sound) {

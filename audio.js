@@ -202,6 +202,45 @@ class SoundEngine {
     });
   }
 
+  playCoin() {
+    this._playTone(987.77, 0.10, "triangle", 0.12, 0);
+    this._playTone(1318.51, 0.22, "sine", 0.12, 0.07);
+  }
+
+  playPortal() {
+    this._playTone(300, 0.30, "sine", 0.13, 0, 900);
+    this._playTone(900, 0.30, "triangle", 0.09, 0.08, 400);
+  }
+
+  playCrumble() {
+    this._playTone(220, 0.20, "triangle", 0.10, 0, 90);
+  }
+
+  playPower() {
+    this._playTone(659.25, 0.14, "sine", 0.13, 0);
+    this._playTone(880.00, 0.14, "sine", 0.13, 0.07);
+    this._playTone(1174.66, 0.26, "triangle", 0.12, 0.14);
+  }
+
+  playBuy() {
+    this._playTone(783.99, 0.10, "triangle", 0.12, 0);
+    this._playTone(1046.50, 0.10, "triangle", 0.12, 0.08);
+    this._playTone(1567.98, 0.28, "sine", 0.11, 0.16);
+  }
+
+  playDeny() {
+    this._playTone(200, 0.16, "sine", 0.12, 0, 150);
+  }
+
+  playFail() {
+    this._playTone(392.00, 0.22, "triangle", 0.12, 0, 330);
+    this._playTone(329.63, 0.30, "triangle", 0.12, 0.16, 196);
+  }
+
+  playStar(n) {
+    this._playTone(523.25 * Math.pow(1.122, n), 0.30, "triangle", 0.12, 0);
+  }
+
   playFall() {
     this._playTone(340, 0.28, "sine", 0.12, 0, 170);
   }

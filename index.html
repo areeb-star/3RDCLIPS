@@ -20,31 +20,59 @@
         <h1 class="title">3RDCLIPS</h1>
         <p class="subtitle">COLOR GRAVITY PUZZLE</p>
 
+        <div class="wallet-row">
+          <div class="coin-pill"><span class="coin-dot"></span><span id="menu-coins">0</span></div>
+          <div class="star-pill">★ <span id="menu-stars">0</span> / <span id="menu-max-stars">60</span></div>
+        </div>
+
         <div class="legend">
-          <div class="legend-item">
-            <span class="swatch blue"></span>
-            <span><strong>BLUE</strong> Attracts Blue</span>
-          </div>
-          <div class="legend-item">
-            <span class="swatch pink"></span>
-            <span><strong>PINK</strong> Repels Pink</span>
-          </div>
-          <div class="legend-item">
-            <span class="swatch yellow"></span>
-            <span><strong>YELLOW</strong> Rotates 90°</span>
-          </div>
+          <div class="legend-item"><span class="swatch blue"></span><span><strong>BLUE</strong> pulls other Blue tiles toward you</span></div>
+          <div class="legend-item"><span class="swatch pink"></span><span><strong>PINK</strong> pushes other Pink tiles away</span></div>
+          <div class="legend-item"><span class="swatch yellow"></span><span><strong>YELLOW</strong> spins the 8 tiles around it 90°</span></div>
+          <div class="legend-item"><span class="swatch crumble"></span><span><strong>CRACKED</strong> tiles vanish after you leave</span></div>
+          <div class="legend-item"><span class="swatch portal"></span><span><strong>PORTAL</strong> twins warp you across the board</span></div>
         </div>
 
         <div class="menu-buttons">
           <button id="btn-play" class="btn btn-primary">PLAY</button>
+          <button id="btn-shop" class="btn btn-gold">SHOP</button>
           <button id="btn-record" class="btn btn-accent">RECORDING MODE (45s)</button>
           <button id="btn-export" class="btn btn-warn" style="padding: 11px 16px; font-size: 14px;">DOWNLOAD 45s VIDEO (.WEBM)</button>
         </div>
 
         <div class="menu-footer">
-          <button id="btn-sound-menu" class="btn btn-small">SOUND: ON</button>
-          <span class="controls-hint">Move: Arrow Keys / WASD / Click Tile • Restart: R</span>
+          <div class="footer-row">
+            <button id="btn-sound-menu" class="btn btn-small">SOUND: ON</button>
+            <button id="btn-reset-save" class="btn btn-small btn-ghost">RESET SAVE</button>
+          </div>
+          <span class="controls-hint">Move: Arrows / WASD / click a tile • Hint H • Rewind Z • +Moves M • Leap L • Bridge B • Restart R</span>
         </div>
+      </div>
+    </div>
+
+    <!-- Level Select -->
+    <div id="levels-overlay" class="overlay hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <button id="btn-levels-back" class="btn btn-small">BACK</button>
+          <h2>SELECT STAGE</h2>
+          <div class="coin-pill"><span class="coin-dot"></span><span class="wallet-coins">0</span></div>
+        </div>
+        <div id="level-grid" class="level-grid"></div>
+        <p class="panel-note">Clear a stage to unlock the next. Stars: ★★★ at par, ★★ close to par, ★ any clear.</p>
+      </div>
+    </div>
+
+    <!-- Shop -->
+    <div id="shop-overlay" class="overlay hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <button id="btn-shop-back" class="btn btn-small">BACK</button>
+          <h2>POWER SHOP</h2>
+          <div class="coin-pill"><span class="coin-dot"></span><span class="wallet-coins">0</span></div>
+        </div>
+        <div id="shop-list" class="shop-list"></div>
+        <p class="panel-note">Earn money by clearing stages, grabbing gold coins and beating par.</p>
       </div>
     </div>
 
@@ -52,24 +80,60 @@
     <div id="play-hud" class="hud hidden">
       <div class="hud-left">
         <button id="btn-back-menu" class="btn btn-small">MENU</button>
-        <div class="level-pill">LEVEL <span id="hud-level">1</span> / <span id="hud-max-level">5</span></div>
-        <div class="moves-pill">MOVES: <span id="hud-moves">0</span></div>
+        <div class="level-pill">STAGE <span id="hud-level">1</span> / <span id="hud-max-level">20</span></div>
+        <div id="hud-moves-pill" class="moves-pill">MOVES <span id="hud-moves">0</span> / <span id="hud-limit">0</span></div>
+        <div class="coin-pill"><span class="coin-dot"></span><span class="wallet-coins">0</span></div>
+        <div class="loot-pill" title="Coins collected on this stage">+<span id="hud-loot">0</span></div>
       </div>
       <div class="hud-right">
-        <button id="btn-undo" class="btn btn-small" title="Undo (Z)">UNDO</button>
         <button id="btn-restart" class="btn btn-small btn-warn" title="Restart (R)">RESTART</button>
         <button id="btn-sound-hud" class="btn btn-small">SOUND: ON</button>
       </div>
     </div>
 
+    <div id="level-hint" class="level-hint hidden"></div>
+
+    <div id="power-bar" class="power-bar hidden">
+      <button class="power-btn" data-power="hint"><span class="p-icon">?</span><span class="p-name">HINT</span><span class="p-key">H</span><span class="p-count">0</span></button>
+      <button class="power-btn" data-power="rewind"><span class="p-icon">↶</span><span class="p-name">REWIND</span><span class="p-key">Z</span><span class="p-count">0</span></button>
+      <button class="power-btn" data-power="moves"><span class="p-icon">+5</span><span class="p-name">MOVES</span><span class="p-key">M</span><span class="p-count">0</span></button>
+      <button class="power-btn" data-power="leap"><span class="p-icon">»</span><span class="p-name">LEAP</span><span class="p-key">L</span><span class="p-count">0</span></button>
+      <button class="power-btn" data-power="bridge"><span class="p-icon">▦</span><span class="p-name">BRIDGE</span><span class="p-key">B</span><span class="p-count">0</span></button>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
     <!-- Level Complete Banner -->
     <div id="win-overlay" class="overlay hidden">
       <div class="win-card">
         <h2 id="win-title">STAGE CLEAR!</h2>
+        <div id="win-stars" class="win-stars"></div>
         <p id="win-subtitle">Amazing gravity control!</p>
+        <div id="win-rewards" class="rewards"></div>
         <div class="menu-buttons">
           <button id="btn-next-level" class="btn btn-primary">NEXT LEVEL</button>
-          <button id="btn-win-menu" class="btn btn-small">MAIN MENU</button>
+          <div class="btn-row">
+            <button id="btn-win-retry" class="btn btn-small">REPLAY</button>
+            <button id="btn-win-shop" class="btn btn-small btn-gold">SHOP</button>
+            <button id="btn-win-levels" class="btn btn-small">STAGES</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fail Overlay -->
+    <div id="fail-overlay" class="overlay hidden">
+      <div class="win-card fail-card">
+        <h2 id="fail-title">OUT OF MOVES!</h2>
+        <p id="fail-subtitle">Don't give up!</p>
+        <div class="menu-buttons">
+          <button id="btn-revive" class="btn btn-primary">USE CHANCE ♥ <span id="revive-count">0</span></button>
+          <button id="btn-fail-rewind" class="btn btn-accent">REWIND LAST MOVE</button>
+          <div class="btn-row">
+            <button id="btn-fail-retry" class="btn btn-small btn-warn">RETRY</button>
+            <button id="btn-fail-shop" class="btn btn-small btn-gold">SHOP</button>
+            <button id="btn-fail-levels" class="btn btn-small">STAGES</button>
+          </div>
         </div>
       </div>
     </div>
@@ -78,6 +142,8 @@
   <script src="audio.js"></script>
   <script src="physics.js"></script>
   <script src="levels.js"></script>
+  <script src="solver.js"></script>
+  <script src="save.js"></script>
   <script src="renderer.js"></script>
   <script src="game.js"></script>
 </body>

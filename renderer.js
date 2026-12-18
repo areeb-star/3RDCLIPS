@@ -6,6 +6,7 @@ class AnimeRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
+    this.overlay = null; // { hint:{x,y,dx,dy}, targets:[{x,y}] } set by the game in Play Mode
     this.colors = {
       bgTop: "#1a1747",
       bgBottom: "#2b256b",
@@ -30,6 +31,17 @@ class AnimeRenderer {
       wallEdge: "#151336",
       exitTop: "#fef08a",
       exitGlow: "#22d3ee",
+      crumbleTop: "#fdba74",
+      crumbleLight: "#fed7aa",
+      crumbleEdge: "#c2410c",
+      portalATop: "#8b5cf6",
+      portalALight: "#c4b5fd",
+      portalAEdge: "#5b21b6",
+      portalBTop: "#2dd4bf",
+      portalBLight: "#99f6e4",
+      portalBEdge: "#0f766e",
+      coin: "#facc15",
+      coinEdge: "#a16207",
       skin: "#ffe4d6",
       skinShadow: "#f8c4b4",
       hair: "#2e1065",
@@ -113,6 +125,9 @@ class AnimeRenderer {
 
     // 6. Draw Cute Anime Character
     this._drawCharacter(ctx, world, originX, originY, tileSize, phase, twoPi);
+
+    // 6b. Play-mode overlays (hint arrow, power-up targets)
+    if (this.overlay) this._drawOverlay(ctx, world, originX, originY, tileSize, phase, twoPi);
 
     // 7. Draw Cel-Shaded Sparkle Particles
     this._drawParticles(ctx, world, originX, originY, tileSize);
@@ -242,6 +257,20 @@ class AnimeRenderer {
       topColor = this.colors.exitTop;
       edgeColor = "#eab308";
       lightColor = "#ffffff";
+    } else if (tile.type === TILE_TYPES.CRUMBLE) {
+      topColor = this.colors.crumbleTop;
+      edgeColor = this.colors.crumbleEdge;
+      lightColor = this.colors.crumbleLight;
+    } else if (tile.type === TILE_TYPES.PORTAL) {
+      const b = tile.link === "U";
+      topColor = b ? this.colors.portalBTop : this.colors.portalATop;
+      edgeColor = b ? this.colors.portalBEdge : this.colors.portalAEdge;
+      lightColor = b ? this.colors.portalBLight : this.colors.portalALight;
+    }
+
+    if (tile.crumbling) {
+      ctx.translate(Math.sin(phase * twoPi * 700) * 3, 0);
+      ctx.globalAlpha = 0.75;
     }
 
     const lip = Math.max(5, Math.round(ts * 0.08));
@@ -271,12 +300,38 @@ class AnimeRenderer {
 
     // Inner flat 2D symbol
     const symY = cy - lip * 0.25;
-    this._drawTileSymbol(ctx, tile.type, cx, symY, ts, phase, twoPi);
+    this._drawTileSymbol(ctx, tile.type, cx, symY, ts, phase, twoPi, tile);
+
+    // Gold coin riding on the tile
+    if (tile.coin) this._drawCoin(ctx, x + w - ts * 0.2, y + ts * 0.18 + Math.sin(phase * twoPi * 90 + tile.id) * 3, ts);
 
     ctx.restore();
   }
 
-  _drawTileSymbol(ctx, type, cx, cy, ts, phase, twoPi) {
+  _drawCoin(ctx, cx, cy, ts) {
+    const r = ts * 0.13;
+    ctx.save();
+    ctx.fillStyle = this.colors.coin;
+    ctx.strokeStyle = this.colors.indigoDeep;
+    ctx.lineWidth = Math.max(2.5, ts * 0.03);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = this.colors.coinEdge;
+    ctx.lineWidth = Math.max(2, ts * 0.025);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 0.5);
+    ctx.lineTo(cx, cy + r * 0.5);
+    ctx.stroke();
+    ctx.fillStyle = "#fffbe0";
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.35, cy - r * 0.35, r * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawTileSymbol(ctx, type, cx, cy, ts, phase, twoPi, tile) {
     ctx.save();
     ctx.strokeStyle = this.colors.indigoDeep;
     ctx.fillStyle = this.colors.indigoDeep;
@@ -346,6 +401,43 @@ class AnimeRenderer {
       ctx.fill();
       ctx.stroke();
       ctx.restore();
+    } else if (type === TILE_TYPES.CRUMBLE) {
+      // Zig-zag crack
+      ctx.beginPath();
+      ctx.moveTo(cx - s * 0.2, cy - s * 1.0);
+      ctx.lineTo(cx + s * 0.25, cy - s * 0.35);
+      ctx.lineTo(cx - s * 0.2, cy + s * 0.05);
+      ctx.lineTo(cx + s * 0.3, cy + s * 0.55);
+      ctx.lineTo(cx, cy + s * 1.0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx + s * 0.25, cy - s * 0.35);
+      ctx.lineTo(cx + s * 0.8, cy - s * 0.5);
+      ctx.stroke();
+    } else if (type === TILE_TYPES.PORTAL) {
+      // Swirling twin-portal rings (periodic spin)
+      const rot = twoPi * 10 * phase;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.95, 0, Math.PI * 1.45);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.55, Math.PI, Math.PI * 2.45);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.16, 0, twoPi);
+      ctx.fill();
+      ctx.restore();
+      // letter pip so you can tell the pairs apart
+      if (tile) {
+        ctx.fillStyle = this.colors.indigoDeep;
+        ctx.font = `900 ${Math.round(ts * 0.17)}px "Segoe UI", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(tile.link === "U" ? "B" : "A", cx, cy + s * 1.35);
+      }
     } else if (type === TILE_TYPES.WALL) {
       // Crisp X / crystal cross
       ctx.strokeStyle = "#6366f1";
@@ -398,6 +490,23 @@ class AnimeRenderer {
         ctx.beginPath();
         ctx.arc(cx, cy, r, p * Math.PI * 0.5, p * Math.PI * 0.5 + Math.PI * 1.3);
         ctx.stroke();
+      } else if (fx.kind === "portal") {
+        const cx = ox + (fx.x + 0.5) * ts;
+        const cy = oy + (fx.y + 0.5) * ts;
+        ctx.strokeStyle = fx.link === "U" ? "#2dd4bf" : "#a78bfa";
+        ctx.globalAlpha = (1 - p) * 0.95;
+        ctx.lineWidth = 7 * (1 - p * 0.6);
+        ctx.beginPath();
+        ctx.arc(cx, cy, ts * (0.9 - p * 0.7), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, ts * (0.3 + p * 0.9), 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (fx.kind === "coinPop") {
+        const cx = ox + (fx.x + 0.5) * ts;
+        const cy = oy + (fx.y + 0.5) * ts - p * ts * 0.9;
+        ctx.globalAlpha = 1 - p * p;
+        this._drawCoin(ctx, cx, cy - ts * 0.2, ts * 1.3);
       } else if (fx.kind === "win") {
         const cx = ox + (fx.x + 0.5) * ts;
         const cy = oy + (fx.y + 0.5) * ts;
@@ -565,6 +674,53 @@ class AnimeRenderer {
     ctx.arc(lookX, r * 0.12, r * 0.10, 0.15 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
 
+    ctx.restore();
+  }
+
+  _drawOverlay(ctx, world, ox, oy, ts, phase, twoPi) {
+    const o = this.overlay;
+    const beat = 0.5 + 0.5 * Math.sin(twoPi * 135 * phase);
+    ctx.save();
+    if (o.targets) {
+      ctx.lineWidth = 5;
+      ctx.setLineDash([14, 10]);
+      ctx.strokeStyle = o.targetColor || "#a7f3d0";
+      for (const t of o.targets) {
+        ctx.globalAlpha = 0.55 + 0.45 * beat;
+        this._roundRect(ctx, ox + t.x * ts + ts * 0.06, oy + t.y * ts + ts * 0.06, ts * 0.88, ts * 0.88, ts * 0.16);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+    if (o.hint) {
+      const h = o.hint;
+      const tx = world.player.x + h.dx, ty = world.player.y + h.dy;
+      ctx.globalAlpha = 0.5 + 0.5 * beat;
+      ctx.strokeStyle = "#ffffff";
+      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      ctx.lineWidth = 6;
+      this._roundRect(ctx, ox + tx * ts + ts * 0.04, oy + ty * ts + ts * 0.04, ts * 0.92, ts * 0.92, ts * 0.18);
+      ctx.fill();
+      ctx.stroke();
+      // bouncing chevron on the target tile
+      const cx = ox + (tx + 0.5) * ts + h.dx * beat * ts * 0.06;
+      const cy = oy + (ty + 0.5) * ts + h.dy * beat * ts * 0.06;
+      ctx.globalAlpha = 1;
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.atan2(h.dy, h.dx));
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = this.colors.indigoDeep;
+      ctx.lineWidth = 4;
+      ctx.lineJoin = "round";
+      const a = ts * 0.16;
+      ctx.beginPath();
+      ctx.moveTo(a, 0);
+      ctx.lineTo(-a * 0.8, -a * 1.1);
+      ctx.lineTo(-a * 0.8, a * 1.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

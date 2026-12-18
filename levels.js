@@ -1,12 +1,18 @@
-// Handcrafted Play Mode Levels + 45-Second Recording Mode Choreography
+// Play Mode levels (1-5 handcrafted, 6-20 found with the solver) + 45-Second Recording Mode choreography
+// Legend: S start | E exit | # floor | B blue | P pink | Y yellow | W wall | . gap
+//         X cracked floor (vanishes after you leave) | T,U portal pairs
+//         lowercase c b p y x t u = same tile carrying a gold coin
+// par = best possible number of hops (computed by tools/build-levels.js), limit = par + slack
 
 const PLAY_LEVELS = [
   {
     name: "Blue Gravity",
     hint: "Step on BLUE to pull other BLUE tiles toward you.",
+    par: 4,
+    slack: 6,
     grid: [
       ".......",
-      ".S#B.E.",
+      ".S#b.E.",
       "...WB..",
       "......."
     ]
@@ -14,10 +20,12 @@ const PLAY_LEVELS = [
   {
     name: "Pink Repel",
     hint: "Step on PINK to push other PINK tiles away.",
+    par: 10,
+    slack: 6,
     grid: [
       ".......",
       ".S##.E.",
-      "...#P..",
+      "...#p..",
       "...#P..",
       "......."
     ]
@@ -25,9 +33,11 @@ const PLAY_LEVELS = [
   {
     name: "Yellow Spin",
     hint: "Step on YELLOW to rotate the 8 surrounding tiles 90° clockwise.",
+    par: 4,
+    slack: 5,
     grid: [
-      "...#...",
-      ".S#Y.E.",
+      "...c...",
+      ".ScY.E.",
       ".......",
       "......."
     ]
@@ -35,10 +45,12 @@ const PLAY_LEVELS = [
   {
     name: "Color Combo",
     hint: "Rotate a BLUE tile into place, then pull the bridge!",
+    par: 5,
+    slack: 5,
     grid: [
       "........",
-      "...BW...",
-      ".S#Y..E.",
+      "...bW...",
+      ".S#y..E.",
       ".....B..",
       "........"
     ]
@@ -46,13 +58,223 @@ const PLAY_LEVELS = [
   {
     name: "Gravity Master",
     hint: "Use Pink, Yellow, and Blue in harmony.",
+    par: 10,
+    slack: 4,
     grid: [
       "........",
       ".S#P....",
-      "..#PBW..",
-      "..#.Y..E",
+      "..cPBW..",
+      "..c.Y..E",
       "......B.",
       "........"
+    ]
+  },
+  {
+    name: "Crumble Path",
+    hint: "Cracked orange tiles vanish the moment you step off them. Gold coins are bonus money!",
+    par: 7,
+    slack: 5,
+    grid: [
+      "#BX##BX",
+      ".##BXB#",
+      "S.#.#X.",
+      "#c.XB#B",
+      "#XB.bE#"
+    ]
+  },
+  {
+    name: "Fragile Bridge",
+    hint: "Crumbling floors can't be crossed twice. Pull a BLUE tile in to rebuild a route.",
+    par: 10,
+    slack: 5,
+    grid: [
+      "X.PBxEW",
+      "S.W#.#X",
+      "#XX.B#P",
+      "##B.c#P",
+      ".#X#WX#"
+    ]
+  },
+  {
+    name: "Push and Crack",
+    hint: "PINK tiles shove each other away. Plan which tiles you can afford to lose.",
+    par: 11,
+    slack: 5,
+    grid: [
+      "W####c.Y",
+      "S#W...B.",
+      "W#PW#b.Y",
+      "##YXW#XE",
+      ".#YPPW##"
+    ]
+  },
+  {
+    name: "Spin the Ruins",
+    hint: "A YELLOW spin can swing a whole bridge into place.",
+    par: 12,
+    slack: 4,
+    grid: [
+      "S...##EP",
+      "XP#WW.##",
+      "#BYBXW#B",
+      "bbP###.#",
+      "WByYXWBB",
+      "P.PP#WW#"
+    ]
+  },
+  {
+    name: "Falling Stars",
+    hint: "Blue pull + yellow spin + cracked floors. Think two moves ahead.",
+    par: 13,
+    slack: 4,
+    grid: [
+      "P.#BcX##",
+      "YB.Y.##Y",
+      "PWXWP.W#",
+      ".#BW.P#X",
+      "BSW#B#.c",
+      "P.YWbBXE"
+    ]
+  },
+  {
+    name: "Warp Gate",
+    hint: "Portals come in twins: step on one and you pop out of its partner.",
+    par: 9,
+    slack: 5,
+    grid: [
+      "BB#W#T#",
+      "TbBW##p",
+      "PWB#W.P",
+      ".S#WW#E",
+      "###WWW#"
+    ]
+  },
+  {
+    name: "Twin Pull",
+    hint: "Warp across, then pull a BLUE tile to open the way.",
+    par: 11,
+    slack: 5,
+    grid: [
+      "S##.bTW#",
+      "PP.BP.#W",
+      "TBB#W#EW",
+      "YbWPWB#W",
+      "#..Y.BP."
+    ]
+  },
+  {
+    name: "Portal Twirl",
+    hint: "Tiles can be spun right onto or off a portal.",
+    par: 13,
+    slack: 4,
+    grid: [
+      "#BX..YE#",
+      "YSXW#p.Y",
+      "cWWTY#BP",
+      "#BPW#BPW",
+      ".#Y.PWXX",
+      "XTc#.WBX"
+    ]
+  },
+  {
+    name: "Cracked Warp",
+    hint: "A warp tile is just a tile. Don't strand yourself.",
+    par: 13,
+    slack: 4,
+    grid: [
+      "#SPP.X#B",
+      "BB.#W.YB",
+      "#T.PW.BY",
+      "yBy.T#..",
+      "Y#xW#.E#",
+      "X#Y.PBW#"
+    ]
+  },
+  {
+    name: "Double Portal",
+    hint: "Two portal pairs: Warp A goes to A, warp B goes to B.",
+    par: 13,
+    slack: 4,
+    grid: [
+      "##bBW##BX",
+      "B.X.T####",
+      "PSWY##XEW",
+      "#.P.#t##x",
+      ".#W##.##W",
+      "###W#.YP#"
+    ]
+  },
+  {
+    name: "Hall of Mirrors",
+    hint: "Everything you know, all at once.",
+    par: 16,
+    slack: 4,
+    grid: [
+      "XP##WWP.B",
+      "YSX..#Wyu",
+      "####WYPB.",
+      "###PXUX.#",
+      "#PWW.WW#.",
+      "#P#P..PcE"
+    ]
+  },
+  {
+    name: "Rainbow Rift",
+    hint: "Blue, pink and yellow tangled around two warps.",
+    par: 16,
+    slack: 3,
+    grid: [
+      "BBYX.cW##",
+      "###WbYBW#",
+      "..W#X.XE#",
+      "P.YW.TX#P",
+      "WSpP...##",
+      "#X#PWT.#B"
+    ]
+  },
+  {
+    name: "Starlight Maze",
+    hint: "Long routes need good pulls. Use your powers if you get stuck!",
+    par: 17,
+    slack: 3,
+    grid: [
+      "##PTYWBB#",
+      "PSWP##.EX",
+      "ypPBPWPBU",
+      "TWWW#B.WB",
+      "#PBB.xW#W",
+      "XW.WX.XWU",
+      "#WWYYP##X"
+    ]
+  },
+  {
+    name: "Chaos Garden",
+    hint: "Cracked floors, spins and shoves. Almost there.",
+    par: 18,
+    slack: 3,
+    grid: [
+      "WXccYB#PY",
+      "YXPP.W#.#",
+      "#S.#YPW#.",
+      "WWX.XY.WX",
+      "#..B.WT#X",
+      "XBPPWWPWE",
+      "YY#.PYtW#"
+    ]
+  },
+  {
+    name: "Final Gravity",
+    hint: "The last gravity test. Good luck!",
+    par: 20,
+    slack: 3,
+    grid: [
+      "#X#UW.BWW",
+      "#TUWXWBY.",
+      ".BY.#.PP#",
+      "W#P.WWxEW",
+      "WY#W#P.WB",
+      "P#B.B.pYP",
+      "S.tB.c#XW"
     ]
   }
 ];
