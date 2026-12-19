@@ -61,7 +61,27 @@ class AnimeRenderer {
     return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
   }
 
-  render(world, timeSec, loopDuration = 45.0, irisProgress = 0) {
+  getBoardLayout(world, safeInsets = null) {
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    const left = safeInsets ? safeInsets.left : W * 0.10;
+    const right = safeInsets ? safeInsets.right : W * 0.10;
+    const top = safeInsets ? safeInsets.top : H * 0.14;
+    const bottom = safeInsets ? safeInsets.bottom : H * 0.14;
+
+    const availW = Math.max(120, W - left - right);
+    const availH = Math.max(120, H - top - bottom);
+    const colsSpan = safeInsets ? world.cols + 0.42 : world.cols;
+    const rowsSpan = safeInsets ? world.rows + 0.42 : world.rows;
+    const tileSize = Math.floor(Math.min(availW / colsSpan, availH / rowsSpan));
+    const boardW = tileSize * world.cols;
+    const boardH = tileSize * world.rows;
+    const originX = Math.floor(left + (availW - boardW) / 2);
+    const originY = Math.floor(top + (availH - boardH) / 2);
+    return { tileSize, boardW, boardH, originX, originY };
+  }
+
+  render(world, timeSec, loopDuration = 45.0, irisProgress = 0, safeInsets = null) {
     const ctx = this.ctx;
     const W = this.canvas.width;
     const H = this.canvas.height;
@@ -80,15 +100,7 @@ class AnimeRenderer {
     this._drawAnimeBackdrop(ctx, W, H, phase, twoPi);
 
     // 2. Compute Grid Layout (centered, pure 2D top-down)
-    const padX = W * 0.10;
-    const padY = H * 0.14;
-    const availW = W - padX * 2;
-    const availH = H - padY * 2;
-    const tileSize = Math.floor(Math.min(availW / world.cols, availH / world.rows));
-    const boardW = tileSize * world.cols;
-    const boardH = tileSize * world.rows;
-    const originX = Math.floor((W - boardW) / 2);
-    const originY = Math.floor((H - boardH) / 2);
+    const { tileSize, boardW, boardH, originX, originY } = this.getBoardLayout(world, safeInsets);
 
     // Subtle board frame
     this._drawBoardFrame(ctx, originX, originY, boardW, boardH, tileSize);

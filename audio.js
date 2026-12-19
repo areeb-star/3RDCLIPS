@@ -59,8 +59,23 @@ class SoundEngine {
     masterFilter.connect(this.masterGain);
     this.masterGain.connect(this.ctx.destination);
 
-    this.streamDest = this.ctx.createMediaStreamDestination();
-    this.masterGain.connect(this.streamDest);
+    try {
+      if (typeof this.ctx.createMediaStreamDestination === "function") {
+        this.streamDest = this.ctx.createMediaStreamDestination();
+        this.masterGain.connect(this.streamDest);
+      }
+    } catch (e) {
+      this.streamDest = null;
+    }
+  }
+
+  setPaused(paused) {
+    if (!this.ctx) return;
+    if (paused && this.ctx.state === "running") {
+      this.ctx.suspend().catch(() => {});
+    } else if (!paused && this.enabled && this.bgmPlaying && this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   getAudioStream() {

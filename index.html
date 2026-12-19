@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#151336" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>3RDCLIPS — Color Gravity Puzzle</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -45,7 +48,7 @@
             <button id="btn-sound-menu" class="btn btn-small">SOUND: ON</button>
             <button id="btn-reset-save" class="btn btn-small btn-ghost">RESET SAVE</button>
           </div>
-          <span class="controls-hint">Move: Arrows / WASD / click a tile • Hint H • Rewind Z • +Moves M • Leap L • Bridge B • Restart R</span>
+          <span class="controls-hint">Move: Swipe, tap a tile, Arrows or WASD • Hint H • Rewind Z • +Moves M • Leap L • Bridge B • Restart R</span>
         </div>
       </div>
     </div>
@@ -76,22 +79,24 @@
       </div>
     </div>
 
-    <!-- Play Mode HUD -->
-    <div id="play-hud" class="hud hidden">
-      <div class="hud-left">
-        <button id="btn-back-menu" class="btn btn-small">MENU</button>
-        <div class="level-pill">STAGE <span id="hud-level">1</span> / <span id="hud-max-level">20</span></div>
-        <div id="hud-moves-pill" class="moves-pill">MOVES <span id="hud-moves">0</span> / <span id="hud-limit">0</span></div>
-        <div class="coin-pill"><span class="coin-dot"></span><span class="wallet-coins">0</span></div>
-        <div class="loot-pill" title="Coins collected on this stage">+<span id="hud-loot">0</span></div>
+    <!-- Play Mode HUD + Hint Stack -->
+    <div id="top-ui" class="top-ui hidden">
+      <div id="play-hud" class="hud hidden">
+        <div class="hud-left">
+          <button id="btn-back-menu" class="btn btn-small">MENU</button>
+          <div class="level-pill">STAGE <span id="hud-level">1</span> / <span id="hud-max-level">20</span></div>
+          <div id="hud-moves-pill" class="moves-pill">MOVES <span id="hud-moves">0</span> / <span id="hud-limit">0</span></div>
+          <div class="coin-pill"><span class="coin-dot"></span><span class="wallet-coins">0</span></div>
+          <div class="loot-pill" title="Coins collected on this stage">+<span id="hud-loot">0</span></div>
+        </div>
+        <div class="hud-right">
+          <button id="btn-restart" class="btn btn-small btn-warn" title="Restart (R)">RESTART</button>
+          <button id="btn-sound-hud" class="btn btn-small">SOUND: ON</button>
+        </div>
       </div>
-      <div class="hud-right">
-        <button id="btn-restart" class="btn btn-small btn-warn" title="Restart (R)">RESTART</button>
-        <button id="btn-sound-hud" class="btn btn-small">SOUND: ON</button>
-      </div>
-    </div>
 
-    <div id="level-hint" class="level-hint hidden"></div>
+      <div id="level-hint" class="level-hint hidden"></div>
+    </div>
 
     <div id="power-bar" class="power-bar hidden">
       <button class="power-btn" data-power="hint"><span class="p-icon">?</span><span class="p-name">HINT</span><span class="p-key">H</span><span class="p-count">0</span></button>

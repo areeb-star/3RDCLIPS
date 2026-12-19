@@ -14,7 +14,7 @@
   const el = {
     menu: $("menu-overlay"), levels: $("levels-overlay"), shop: $("shop-overlay"),
     win: $("win-overlay"), fail: $("fail-overlay"),
-    hud: $("play-hud"), powerBar: $("power-bar"), toast: $("toast"), levelHint: $("level-hint"),
+    topUi: $("top-ui"), hud: $("play-hud"), powerBar: $("power-bar"), toast: $("toast"), levelHint: $("level-hint"),
     levelGrid: $("level-grid"), shopList: $("shop-list")
   };
   const btn = (id) => $(id);
@@ -111,31 +111,77 @@
     $("btn-sound-hud").textContent = label;
   }
 
+  // ---------- responsive canvas & safe insets ----------
+  const canvasWrap = $("canvas-wrap");
+  let cachedDpr = 1;
+
+  function syncCanvasSize() {
+    if (mode === "recording") {
+      cachedDpr = 1;
+      if (canvas.width !== 1080) canvas.width = 1080;
+      if (canvas.height !== 1920) canvas.height = 1920;
+      return;
+    }
+    cachedDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = Math.max(320, canvasWrap.clientWidth || window.innerWidth);
+    const cssH = Math.max(320, canvasWrap.clientHeight || window.innerHeight);
+    const targetW = Math.round(cssW * cachedDpr);
+    const targetH = Math.round(cssH * cachedDpr);
+    if (canvas.width !== targetW) canvas.width = targetW;
+    if (canvas.height !== targetH) canvas.height = targetH;
+  }
+
+  function currentSafeInsets() {
+    if (mode === "recording") return null;
+    const W = canvas.width;
+    const H = canvas.height;
+    const padSide = Math.max(12 * cachedDpr, W * 0.04);
+    let top = Math.max(16 * cachedDpr, H * 0.06);
+    let bottom = Math.max(16 * cachedDpr, H * 0.06);
+
+    if (mode === "play") {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.height > 0) {
+        const scaleY = H / rect.height;
+        if (!isHidden(el.topUi)) {
+          const topRect = el.topUi.getBoundingClientRect();
+          top = Math.max(top, (topRect.bottom - rect.top + 10) * scaleY);
+        }
+        if (!isHidden(el.powerBar)) {
+          const botRect = el.powerBar.getBoundingClientRect();
+          bottom = Math.max(bottom, (rect.bottom - botRect.top + 10) * scaleY);
+        }
+      }
+    }
+    return { top, bottom, left: padSide, right: padSide };
+  }
+
+  window.addEventListener("resize", syncCanvasSize);
+  window.addEventListener("orientationchange", () => setTimeout(syncCanvasSize, 80));
+
   // ---------- screens ----------
   function setMode(newMode) {
     mode = newMode;
     appEl.classList.remove("mode-menu", "mode-play", "mode-recording");
     appEl.classList.add(`mode-${newMode}`);
-    [el.levels, el.shop, el.win, el.fail, el.hud, el.powerBar, el.toast, el.levelHint].forEach(hide);
+    [el.levels, el.shop, el.win, el.fail, el.topUi, el.hud, el.powerBar, el.toast, el.levelHint].forEach(hide);
     armed = null;
     hint = null;
 
     if (newMode === "menu") {
-      canvas.width = 1200;
-      canvas.height = 800;
+      syncCanvasSize();
       show(el.menu);
       world = new PuzzleWorld(PLAY_LEVELS[0].grid);
       refreshWallet();
     } else if (newMode === "play") {
-      canvas.width = 1200;
-      canvas.height = 800;
       hide(el.menu);
+      show(el.topUi);
       show(el.hud);
       show(el.powerBar);
+      syncCanvasSize();
       loadPlayLevel(currentLevelIdx);
     } else if (newMode === "recording") {
-      canvas.width = 1080;
-      canvas.height = 1920;
+      syncCanvasSize();
       hide(el.menu);
       startRecordingSequence();
     }
@@ -145,9 +191,8 @@
     mode = "menu";
     appEl.classList.remove("mode-play", "mode-recording");
     appEl.classList.add("mode-menu");
-    canvas.width = 1200;
-    canvas.height = 800;
-    [el.menu, el.shop, el.win, el.fail, el.hud, el.powerBar, el.toast, el.levelHint].forEach(hide);
+    syncCanvasSize();
+    [el.menu, el.shop, el.win, el.fail, el.topUi, el.hud, el.powerBar, el.toast, el.levelHint].forEach(hide);
     buildLevelGrid();
     refreshWallet();
     show(el.levels);
@@ -618,23 +663,20 @@
     else if (k === "b") { usePower("bridge"); }
   });
 
-  // ---------- pointer ----------
-  function boardLayout() {
-    const padX = canvas.width * 0.10;
-    const padY = canvas.height * 0.14;
-    const tileSize = Math.floor(Math.min((canvas.width - padX * 2) / world.cols, (canvas.height - padY * 2) / world.rows));
-    const originX = Math.floor((canvas.width - tileSize * world.cols) / 2);
-    const originY = Math.floor((canvas.height - tileSize * world.rows) / 2);
-    return { tileSize, originX, originY };
-  }
+  // ---------- pointer (tap + swipe for mobile & desktop) ----------
+  let activePointerId = null;
+  let swipeStartX = 0;
+  let swipeStartY = 0;
+  let swipeTriggered = false;
+  const SWIPE_THRESHOLD_PX = 24;
 
-  canvas.addEventListener("pointerdown", (e) => {
-    sfx.init();
+  function handleBoardTap(clientX, clientY) {
     if (mode !== "play" || world.won || world.isBusy() || uiBlocked() || failShown) return;
     const rect = canvas.getBoundingClientRect();
-    const cx = ((e.clientX - rect.left) / rect.width) * canvas.width;
-    const cy = ((e.clientY - rect.top) / rect.height) * canvas.height;
-    const { tileSize, originX, originY } = boardLayout();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const cx = ((clientX - rect.left) / rect.width) * canvas.width;
+    const cy = ((clientY - rect.top) / rect.height) * canvas.height;
+    const { tileSize, originX, originY } = renderer.getBoardLayout(world, currentSafeInsets());
     const gx = Math.floor((cx - originX) / tileSize);
     const gy = Math.floor((cy - originY) / tileSize);
     const dx = gx - world.player.x;
@@ -645,6 +687,57 @@
       return;
     }
     if (Math.abs(dx) + Math.abs(dy) === 1) attemptPlayMove(dx, dy);
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    sfx.init();
+    if (mode !== "play" || world.won || world.isBusy() || uiBlocked() || failShown) return;
+    activePointerId = e.pointerId;
+    swipeStartX = e.clientX;
+    swipeStartY = e.clientY;
+    swipeTriggered = false;
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== activePointerId || swipeTriggered) return;
+    if (mode !== "play" || world.won || world.isBusy() || uiBlocked() || failShown) return;
+    const dx = e.clientX - swipeStartX;
+    const dy = e.clientY - swipeStartY;
+    if (Math.hypot(dx, dy) < SWIPE_THRESHOLD_PX) return;
+    swipeTriggered = true;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      attemptPlayMove(dx > 0 ? 1 : -1, 0);
+    } else {
+      attemptPlayMove(0, dy > 0 ? 1 : -1);
+    }
+  });
+
+  canvas.addEventListener("pointerup", (e) => {
+    if (e.pointerId !== activePointerId) return;
+    const wasSwipe = swipeTriggered;
+    activePointerId = null;
+    swipeTriggered = false;
+    if (!wasSwipe) handleBoardTap(e.clientX, e.clientY);
+  });
+
+  canvas.addEventListener("pointercancel", (e) => {
+    if (e.pointerId === activePointerId) {
+      activePointerId = null;
+      swipeTriggered = false;
+    }
+  });
+
+  // Unlock WebAudio on first gesture and pause cleanly when backgrounded on mobile
+  const unlockAudioOnce = () => {
+    if (sfx.enabled) sfx.init();
+    window.removeEventListener("pointerdown", unlockAudioOnce);
+    window.removeEventListener("keydown", unlockAudioOnce);
+  };
+  window.addEventListener("pointerdown", unlockAudioOnce, { passive: true });
+  window.addEventListener("keydown", unlockAudioOnce, { passive: true });
+  document.addEventListener("visibilitychange", () => {
+    sfx.setPaused(document.hidden);
   });
 
   // ---------- recording step ----------
@@ -711,7 +804,7 @@
       renderer.overlay = mode === "play" && !uiBlocked()
         ? { hint, targets: armedTargets(), targetColor: armed === "leap" ? "#fde047" : "#a7f3d0" }
         : null;
-      renderer.render(world, bgTime, LOOP_DURATION, 0);
+      renderer.render(world, bgTime, LOOP_DURATION, 0, currentSafeInsets());
 
       if (mode === "play" && !world.isBusy()) {
         if (world.won && !winShown) {
